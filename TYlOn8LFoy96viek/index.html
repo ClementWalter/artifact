@@ -1,0 +1,244 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><title>Maquette</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Maquette 3D d'implantation d'une maison sur une parcelle en terrasses, au bord d'une baie. On compare trois variantes de volumes en cubes décalés, on tourne autour, on règle le soleil, on modifie les maisons voisines et on commente un volume précis. Le sol est un scan LiDAR et un relief photo posés sur une vue satellite, façon maquette d'architecte numérique.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;750&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a working table — 3D model on the left, the variant's dossier on the right; stacks on phones. */
+:root{
+  --bg:#f6f4ee; --panel:#fffdf8; --fg:#1f2a2e; --muted:#5f6b6c; --line:#ddd6c6;
+  --stone:#c9b48a; --lime:#fbfaf5; --sea:#2d6f8f; --shutter:#3a6ea5; --ok:#2f7d4f; --bad:#b3412e;
+  --display:"Manrope", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  --scene-bg:#dfe9ee;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141a1d; --panel:#1b2327; --fg:#e8e6df; --muted:#9aa5a6; --line:#2e393d;
+  --stone:#a48f66; --lime:#e9e6dc; --sea:#5aa0c2; --shutter:#7aa7d8; --ok:#5fbf86; --bad:#e07a62;
+  --scene-bg:#1d2a31; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a1d; --panel:#1b2327; --fg:#e8e6df; --muted:#9aa5a6; --line:#2e393d;
+  --stone:#a48f66; --lime:#e9e6dc; --sea:#5aa0c2; --shutter:#7aa7d8; --ok:#5fbf86; --bad:#e07a62;
+  --scene-bg:#1d2a31; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--display);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:14px}
+h1{font-size:1.6rem;font-weight:750;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:.9rem;margin:2px 0 0}
+.vpick{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.85rem;font-weight:600}
+.vpick select{font:inherit;font-size:.95rem;font-weight:600;color:var(--fg);background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:8px 12px;max-width:min(78vw,460px);cursor:pointer}
+.vpick select:focus-visible,.ctl:focus-visible{outline:2px solid var(--shutter);outline-offset:2px}
+/* Full screen: the stage covers the viewport (Fullscreen API where it exists, fixed layout otherwise,
+   e.g. iPhone Safari); the controls fold into a toggle so the scene stays free to navigate. */
+.fs-bar{position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;z-index:3;max-width:calc(100% - 90px)}
+.fs-bar .ctl{padding:6px 10px;font-size:.85rem}
+.fs-only{display:none}
+.stage.full{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;min-height:0;z-index:1000;border:0;border-radius:0;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.stage.full .fs-only{display:inline-flex}
+.stage.full .loadbar{top:56px}
+.stage.full:not(.hud-open) .hud{display:none}
+.stage.full .hud{bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.stage.full .vpick{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;padding:2px 2px 2px 8px}
+.stage.full .vpick select{padding:5px 8px;font-size:.85rem;max-width:min(60vw,360px)}
+body.fs-lock{overflow:hidden}
+.walking .fs-bar{left:auto;right:10px;justify-content:flex-end}
+.walking #fsVariant{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--scene-bg);
+  height:min(72vh,680px);min-height:360px}
+.stage canvas{display:block;width:100%;height:100%}
+.walking canvas{touch-action:none;cursor:grab}
+.walking canvas:active{cursor:grabbing}
+.walk-tools{position:absolute;inset:10px;pointer-events:none}
+.walk-help{width:fit-content;max-width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:4px 8px;font-size:.78rem}
+.walk-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;max-width:100%}
+.walk-bar>*{pointer-events:auto}
+.walk-bar select{max-width:min(62vw,300px)}
+.walking .compass{display:none}
+.walk-cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;opacity:.85}
+.walk-cross::before,.walk-cross::after{content:'';position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.walk-cross::before{left:7px;top:0;width:2px;height:16px}
+.walk-cross::after{top:7px;left:0;width:16px;height:2px}
+.walk-stick{display:none}
+@media(pointer:coarse),(max-width:650px){
+  .walk-cross{display:none}
+  .walk-stick{display:block;position:absolute;left:4px;bottom:4px;width:124px;height:124px;border-radius:50%;
+    background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none;
+    user-select:none;-webkit-user-select:none}
+  .walk-stick span{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;
+    background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .walk-help span{display:none}
+  .walk-help::before{content:'Joystick pour marcher · glisser pour regarder'}
+  .walking .hud{inset:auto 10px 10px auto}
+  .walking .fs-bar{display:none}
+  .walking .hud .chip:not(:has(#view)){display:none}
+}
+.hud{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.loadbar{position:absolute;top:10px;left:10px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);font-size:.8rem;color:var(--fg);background:linear-gradient(90deg,color-mix(in srgb,var(--shutter) 22%,var(--panel)) var(--p,0%),var(--panel) var(--p,0%));font-variant-numeric:tabular-nums}
+.chip{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px;
+  font-size:.82rem;display:flex;gap:8px;align-items:center}
+.chip label{color:var(--muted)}
+.ctl{font:inherit;font-size:.82rem;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:6px;padding:3px 8px;cursor:pointer}
+input[type=range]{width:120px;accent-color:var(--shutter)}
+.compass{position:absolute;top:10px;right:10px;display:grid;justify-items:center;gap:2px;font-size:.72rem;color:var(--fg);text-shadow:0 1px 2px color-mix(in srgb,var(--panel) 80%,transparent);pointer-events:none}
+.cmp-ring{fill:color-mix(in srgb,var(--panel) 82%,transparent);stroke:var(--line)}.cmp-n{fill:#b3412e}.cmp-s{fill:var(--muted)}.cmp-t{font:700 10px var(--display);fill:var(--fg);text-anchor:middle}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px;min-width:0}
+aside h2{margin:0;font-size:1.15rem}
+.pitch{margin:0;color:var(--fg)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{border-top:2px solid var(--stone);padding-top:6px}
+.kpi b{display:block;font-family:var(--mono);font-weight:500;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:.78rem}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--stone)}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.85rem}
+.checks li{display:flex;gap:8px}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:#9a5b12}
+.checks li.head{margin-top:6px;font-weight:600;color:var(--fg)}
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;padding:4px 0;border-bottom:1px solid var(--line)}
+td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{font-size:.78rem;color:var(--muted);margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--muted)}
+.ed{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
+.ed h3{margin:0;font-size:.95rem}
+.ed .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ed label{display:grid;gap:3px;font-size:.78rem;color:var(--muted);font-weight:600}
+.ed input[type=text],.ed select,.ed textarea{font:inherit;font-size:.88rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.ed textarea{min-height:52px;resize:vertical}
+.ed .check{display:flex;gap:6px;align-items:center;color:var(--fg);font-weight:500}
+.elist{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:200px;overflow:auto}
+.elist button{width:100%;text-align:left;font:inherit;font-size:.85rem;color:var(--fg);background:none;border:1px solid transparent;border-radius:6px;padding:4px 6px;cursor:pointer;display:flex;gap:6px}
+.elist button[aria-current="true"]{border-color:var(--shutter)}
+.elist small{margin-left:auto;color:var(--muted);white-space:nowrap}
+.ctl[aria-pressed="true"]{background:var(--shutter);color:#fff;border-color:var(--shutter)}
+.danger{color:var(--bad)}
+</style></head><body>
+
+<header>
+  <div>
+    <h1>Implantation</h1>
+    <p class="sub">Parcelle de 287 m² · sol mesuré au scan LiDAR : +2,3 m côté mer, pente en gradins jusqu'à +5,1 m côté chemin</p>
+  </div>
+  <label class="vpick" id="vpick">Variante <select id="variant" aria-label="Variante"></select></label>
+</header>
+
+<div class="grid">
+  <div class="stage" id="stage">
+    <div id="walkTools" class="walk-tools" hidden>
+      <div class="walk-help"><span>Cliquez pour regarder · ZQSD pour avancer · Maj pour courir · Échap pour libérer</span></div>
+      <div class="walk-bar">
+        <select id="walkGoto" class="ctl" aria-label="Aller à une pièce ou une terrasse"><option value="">Aller à…</option></select>
+        <button id="walkView" class="ctl" type="button">Regarder la vue</button>
+        <button id="walkBob" class="ctl" type="button" aria-pressed="true">Balancement</button>
+        <button id="leaveWalk" class="ctl" type="button">Quitter</button>
+      </div>
+      <div class="walk-cross" aria-hidden="true"></div>
+      <div id="walkStick" class="walk-stick" role="group" aria-label="Joystick de déplacement"><span></span></div>
+    </div>
+    <div class="fs-bar">
+      <button class="ctl" id="fsBtn" type="button" aria-pressed="false" title="Plein écran">⛶ Plein écran</button>
+      <button class="ctl fs-only" id="hudBtn" type="button" aria-pressed="false">Réglages</button>
+      <span class="fs-only" id="fsVariant"></span>
+    </div>
+    <div class="compass" aria-label="Boussole"><svg viewBox="-30 -30 60 60" width="56" height="56" aria-hidden="true"><circle r="27" class="cmp-ring"/><g id="cmpRose"><path d="M0,-22 L6,0 L0,4 L-6,0 Z" class="cmp-n"/><path d="M0,22 L6,0 L0,-4 L-6,0 Z" class="cmp-s"/><text y="-12" class="cmp-t" transform="translate(0,-14)">N</text></g></svg><span>mer au sud-ouest</span></div>
+    <div class="hud">
+      <div class="chip"><label for="ground">Sol</label><select class="ctl" id="ground"><option value="scan">Scan LiDAR + drone</option><option value="drone">Relief drone</option><option value="sat">Photo satellite</option></select></div>
+      <div class="chip"><label for="state">Afficher</label><select class="ctl" id="state"><option value="project">Projet</option><option value="now">État actuel</option></select></div>
+      <div class="chip"><label for="view">Vue</label><select class="ctl" id="view"><option value="3d">3D</option><option value="bay">La baie</option><option value="gate">Depuis le portillon</option><option value="walk">Promenade</option><option value="roof">Depuis le toit</option><option value="top">Dessus</option></select></div>
+      <div class="chip"><button class="ctl" id="editBtn" type="button" aria-pressed="false">Modifier les voisins</button></div>
+      <div class="chip"><label for="hour">Soleil</label><input id="hour" type="range" min="6" max="23" step="0.25" value="18"><span id="hourTxt"></span></div>
+      <div class="chip"><label for="season">Saison</label>
+        <select class="ctl" id="season"><option value="172">21 juin</option><option value="264">21 sept.</option><option value="355">21 déc.</option></select></div>
+    </div>
+  </div>
+  <aside>
+    <section class="ed" id="editor" hidden>
+      <div class="row" style="justify-content:space-between"><h3>Voisins</h3><span class="note" id="edStatus"></span></div>
+      <div class="row">
+        <button class="ctl" id="newHouse" type="button">Nouvelle maison</button>
+        <button class="ctl" id="newWall" type="button">Nouveau mur</button>
+        <button class="ctl" id="finishDraft" type="button" hidden>Terminer le tracé</button>
+      </div>
+      <p class="note" id="edHint"></p>
+      <ul class="elist" id="elist"></ul>
+      <form id="eform" hidden>
+        <label>Nom<input type="text" id="eName"></label>
+        <div class="row">
+          <label style="flex:1">Type<select id="eType"><option value="house">Maison</option><option value="wall">Mur</option></select></label>
+          <label style="flex:1" id="eFloorsWrap">Niveaux<select id="eFloors"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          <label style="flex:1" id="eHeightWrap">Hauteur du mur<select id="eHeight"><option value="1">1 m</option><option value="1.5">1,5 m</option><option value="2">2 m</option><option value="3">3 m</option><option value="4">4 m</option><option value="5">5 m</option></select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="eBoundary"> Collé à la limite de ma parcelle</label>
+        <label>Note<textarea id="eNote"></textarea></label>
+        <div class="row"><button class="ctl danger" id="eDel" type="button">Supprimer</button><span class="note" id="eInfo"></span></div>
+      </form>
+    </section>
+    <h2 id="vName"></h2>
+    <p class="pitch" id="vPitch"></p>
+    <div class="kpis">
+      <div class="kpi"><b id="kCover"></b><span id="kCoverTxt"></span><div class="bar"><i id="bCover"></i></div></div>
+      <div class="kpi"><b id="kFloor"></b><span id="kFloorTxt"></span><div class="bar"><i id="bFloor"></i></div></div>
+    </div>
+    <ul class="checks" id="checks"></ul>
+    <table>
+      <thead><tr><th>Volume</th><th>Usage</th><th style="text-align:right">m²</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="legend">
+      <span><i class="sw" style="background:#efe9dc"></i>rez-de-chaussée</span>
+      <span><i class="sw" style="background:#fbfaf5;border:1px solid #bbb"></i>étage</span>
+      <span><i class="sw" style="background:#e7eef3;border:1px solid #9bb"></i>aile d'amis</span>
+      <span><i class="sw" style="background:#d8d4ca"></i>maisons voisines</span>
+    </div>
+    <figure style="margin:0;display:grid;gap:6px">
+      <img src="site_annote.png" alt="Vue satellite annotée de la parcelle" style="max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line)">
+      <figcaption class="note">Repérage sur la vue satellite (nord en haut). Jaune : la parcelle. Vert : le parcours depuis le portillon. Rouge : la ruine et le four. Bleu : le puits. Violet : les murs de soutènement. Cyan : les maisons voisines.</figcaption>
+    </figure>
+    <p class="note">Pour explorer : « 📷 Photos » fait défiler les photos de drone (30 novembre 2026) et les images de la visite vidéo (10 décembre 2026) par-dessus la 3D, vue depuis le même point, en fondu ou en rideau ; « Caler » permet d'ajuster une pose à la main. « Depuis le toit » place l'œil sur la plus haute terrasse de la variante, face à la baie. « Promenade » permet de marcher dans la cour et de monter sur les toits par les escaliers. Le curseur Soleil et la saison font tourner les ombres sur le terrain réel ; le soir, les fenêtres s'allument.</p>
+    <p class="note">Pour commenter un volume précis, passe en mode commentaire et clique dessus dans la 3D : le commentaire garde la variante, le volume et le point exact, et suit la maquette quand tu tournes autour.</p>
+    <p class="note">Volumes indicatifs, à affiner en plans. Chaque volume prend l'altitude du sol mesurée par le scan sous son emprise : le plancher est posé sur le bas de la pente et la partie amont est enterrée. La hauteur de 7,50 m est contrôlée depuis le point le plus haut du terrain touché, et les 10 m depuis le point le plus bas. Le sol « Scan LiDAR + drone » montre la parcelle telle que scannée le 10 décembre 2026 (Scaniverse, à l'échelle réelle), calée sur les limites du géomètre : le puits tombe à 0,45 m de sa position relevée et le dénivelé entre terrasses mesure 1,87 m pour 2,0 m relevés. Autour, le relief drone. Le sol « Relief drone » seul est reconstruit à partir de la photo de drone 1 de Theologos (modèle VGGT), calé grâce à tes 20 paires de points (erreur d'environ 0,9 m en plan) et nivelé sur les terrasses du géomètre (environ 1 m en hauteur). Les arbres y forment des bosses. Le sol « Photo satellite » est la photo Google, calée sur les coordonnées du géomètre et posée sur le relief Copernicus (ESA, pas de 30 m), recalé sur les altitudes du géomètre autour de la parcelle. Les maisons voisines sont celles que tu as tracées, avec des hauteurs estimées à 3 m par niveau. Les volumes du projet évitent ces maisons : là où un voisin déborde sur la parcelle relevée par le géomètre (environ 13 m² à l'ouest), le projet s'arrête contre sa façade. À l'ouest, la maison voisine est bâtie sur la limite : on peut s'y adosser avec un mur mitoyen aveugle. « État actuel » masque le projet. Avec le sol « Photo satellite », il montre aussi la ruine, le four et les murs de soutènement modélisés d'après le plan du géomètre ; avec le scan ou le drone, ce sont les vrais qui sont visibles. Le soleil est indiqué en heure solaire (ajouter environ 1 h en été pour l'heure locale).</p>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script src="data.js?v=a62dc972fc"></script>
+<script src="js/core.js?v=ce8e7922cf"></script>
+<script src="js/sea.js?v=a520b592ec"></script>
+<script src="js/post.js?v=4f745f1764"></script>
+<script src="js/finishes.js?v=5a1714d6e7"></script>
+<script src="js/project.js?v=cb1960b32c"></script>
+<script src="js/ui.js?v=62d507b47b"></script>
+<script src="js/village.js?v=53e4870210"></script>
+<script src="js/neighbours.js?v=5c0bd634ba"></script>
+<script src="js/editor.js?v=69691cbfac"></script>
+<script src="js/fill.js?v=711767d44b"></script>
+<script src="js/ground.js?v=31d6ab7472"></script>
+<script src="js/editor_db.js?v=9ef48afd9e"></script>
+<script src="js/comments.js?v=02ecedf906"></script>
+<script src="js/walk.js?v=17a758f8f3"></script>
+<script src="js/links.js?v=3d44662c91"></script>
+<script src="js/walkmodel.js?v=1fd9fe0ca7"></script>
+<script src="js/garden.js?v=58198889a5"></script>
+<script src="js/landscape.js?v=7b17908df3"></script>
+<script src="js/trees.js?v=e544c3b97a"></script>
+<script src="js/night.js?v=938b14987b"></script>
+<script src="js/furniture.js?v=83e6656041"></script>
+<script src="js/harbour.js?v=ec4bc327c7"></script>
+<script src="js/interiors.js?v=111186fd73"></script>
+<script src="js/tour.js?v=15f5f669ae"></script>
+<script src="js/gallery.js?v=0c656dec72"></script>
+<script src="js/photos.js?v=99a4ed04ab"></script>
+<script src="js/main.js?v=5d4d1dd55c"></script>
+</body></html>
